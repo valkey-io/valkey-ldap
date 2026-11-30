@@ -10,7 +10,7 @@ This module allows Valkey to authenticate users using external LDAP-based system
 
 This module supports two LDAP authentication modes. The `bind` mode, and the `search+bind` mode.
 
-The `bind` mode is used when the username provided in the Valkey [`AUTH`](../commands/auth.md) command matches a substring of the distinguished name (DN) of user entries in the LDAP directory. The `search+bind` mode offers greater flexibility, allowing the username to match any attribute value of an LDAP user entry, making it suitable for more complex directory structures.
+The `bind` mode is used when the username provided in the Valkey [`AUTH`](https://valkey.io/commands/auth/) command matches a substring of the distinguished name (DN) of user entries in the LDAP directory. The `search+bind` mode offers greater flexibility, allowing the username to match any attribute value of an LDAP user entry, making it suitable for more complex directory structures.
 
 ## Bind Mode Authentication
 
@@ -81,7 +81,7 @@ However, this flexibility comes at the cost of additional LDAP requests, making 
 ## Setting Up Valkey Users
 
 The LDAP server is used solely for authenticating users.
-Authorization rules for each user must be configured in Valkey using either the [`ACL SETUSER`](../commands/acl-setuser.md) command, through entries in `valkey.conf`, or using an [ACL file](acl.md).
+Authorization rules for each user must be configured in Valkey using either the [`ACL SETUSER`](https://valkey.io/commands/acl-setuser/) command, through entries in `valkey.conf`, or using an [ACL file](https://valkey.io/topics/acl/).
 This means that user accounts must exist in Valkey in order for LDAP authentication to succeed.
 
 For example, to allow the user `bob` to authenticate via LDAP, a corresponding user named `bob` must be present in the Valkey ACL database.
