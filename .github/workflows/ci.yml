@@ -100,6 +100,15 @@ jobs:
         if: steps.filter.outputs.code_changed == 'true'
         run: python3 -m pytest -v test/integration
 
+      - name: Show service state after a failure
+        if: failure() && steps.filter.outputs.code_changed == 'true'
+        run: |
+          docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+          echo "--- first crash report of the valkey container, if any ---"
+          docker logs valkey 2>&1 | grep -m1 -A80 -E 'panicked at|ERROR: AddressSanitizer|BUG REPORT START' || echo "(none)"
+          echo "--- last 100 lines of the valkey container log, without repeats ---"
+          docker logs --tail 2000 valkey 2>&1 | uniq -c | tail -100
+
       - name: Stop Valkey and LDAP services
-        if: steps.filter.outputs.code_changed == 'true'
+        if: always() && steps.filter.outputs.code_changed == 'true'
         run: ./scripts/stop_valkey_ldap.sh
