@@ -10,7 +10,7 @@ version=${1:-9.0}
 
 
 cat <<EOF > "Dockerfile-valkey-ldap-${version}"
-FROM debian:12
+FROM docker.io/library/debian:12
 
 VOLUME [ "/valkey-ldap" ]
 
