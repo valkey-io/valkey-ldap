@@ -13,6 +13,19 @@ LOG_TAIL_BYTES = 64 * 1024
 # Upper bound for a single test, enforced by pytest-timeout.
 TEST_TIMEOUT = 300
 
+# Lines that start a crash report. When a server crashes, the end of the log
+# can be nothing but repeated "AddressSanitizer:DEADLYSIGNAL" lines, so the
+# first crash report is attached separately.
+CRASH_MARKERS = (
+    b"panicked at",
+    b"ERROR: AddressSanitizer",
+    # "=== REDIS BUG REPORT START" on Valkey 7.2 (and on later versions with
+    # extended-redis-compatibility), "=== VALKEY BUG REPORT START" otherwise.
+    b"BUG REPORT START",
+    b"Guru Meditation",
+)
+CRASH_CONTEXT_LINES = 80
+
 
 def _log_tail(path, max_bytes=LOG_TAIL_BYTES):
     try:
@@ -28,6 +41,25 @@ def _log_tail(path, max_bytes=LOG_TAIL_BYTES):
         text = text.partition("\n")[2]
         text = f"(last {max_bytes // 1024} KiB of {size} bytes)\n" + text
     return text
+
+
+def _first_crash(path, context_lines=CRASH_CONTEXT_LINES):
+    """Returns the first crash report in the log, or None. Reads line by line,
+    so memory use does not depend on the size of the log."""
+    try:
+        with open(path, "rb") as log_file:
+            for line in log_file:
+                if any(marker in line for marker in CRASH_MARKERS):
+                    lines = [line]
+                    for _ in range(context_lines):
+                        next_line = log_file.readline()
+                        if not next_line:
+                            break
+                        lines.append(next_line)
+                    return b"".join(lines).decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    return None
 
 
 def pytest_collection_modifyitems(config, items):
@@ -46,6 +78,9 @@ def pytest_runtest_makereport(item, call):
 
     # we only look at actual failing test calls, not setup/teardown
     if rep.when == "call" and rep.failed:
+        crash = _first_crash(SERVICES_LOG)
+        if crash is not None:
+            rep.sections.append(("First crash in Valkey and LDAP Services Logs", crash))
         rep.sections.append(("Valkey and LDAP Services Logs", _log_tail(SERVICES_LOG)))
 
     return rep
