@@ -1,3 +1,4 @@
+mod allocator;
 mod auth;
 mod commands;
 mod configs;
@@ -62,7 +63,7 @@ fn deinitializer(ctx: &Context) -> Status {
 valkey_module! {
     name: "ldap",
     version: module_version(),
-    allocator: (valkey_module::alloc::ValkeyAlloc, valkey_module::alloc::ValkeyAlloc),
+    allocator: (allocator::AlignedValkeyAlloc, allocator::AlignedValkeyAlloc),
     data_types: [],
     init: initializer,
     deinit: deinitializer,
