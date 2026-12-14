@@ -3,23 +3,22 @@ from unittest import TestCase
 from threading import Thread
 from urllib.parse import urlparse
 
-from valkey.exceptions import AuthenticationError, ConnectionError, ResponseError
+from valkey.exceptions import AuthenticationError, ResponseError
 import valkey
 
-from util import DOCKER_SERVICES, LdapTestCase, parse_valkey_info_section
+from util import DOCKER_SERVICES, LdapTestCase, parse_valkey_info_section, wait_until
 
 
 class LdapModuleTest(TestCase):
     def test_config_load_from_file(self):
         srv = DOCKER_SERVICES.stop_service("valkey")
         DOCKER_SERVICES.restart_service(srv)
-        res = None
-        while res is None:
-            try:
-                vk = valkey.Valkey(host="localhost", port=6379, db=0, socket_timeout=30)
-                res = vk.execute_command("CONFIG", "GET", "ldap.servers")
-            except ConnectionError:
-                time.sleep(1)
+
+        def config_get():
+            vk = valkey.Valkey(host="localhost", port=6379, db=0, socket_timeout=30)
+            return vk.execute_command("CONFIG", "GET", "ldap.servers")
+
+        res = wait_until(config_get, "Valkey to come back after a restart", interval=1)
 
         self.assertEqual(res[1].decode("utf-8"), "ldap://ldap ldap://ldap-2")
 
@@ -165,16 +164,15 @@ class LdapModuleFailoverTest(LdapTestCase):
         self.assertTrue(resp.decode() == "user1")
 
     def _wait_for_ldap_server_status(self, server_name, status_desc):
-        while True:
+        def has_status():
             result = self.vk.execute_command("INFO LDAP")
             status = parse_valkey_info_section(result.decode("utf-8"))
+            return any(
+                server["host"] == server_name and server["status"] == status_desc
+                for server in status.values()
+            )
 
-            for server in status.values():
-                if server["host"] == server_name:
-                    if server["status"] == status_desc:
-                        return
-
-            time.sleep(2)
+        wait_until(has_status, f"LDAP server '{server_name}' to be {status_desc}", timeout=120, interval=2)
 
     def test_single_auth_with_failover(self):
         service = DOCKER_SERVICES.stop_service("ldap")
@@ -312,14 +310,15 @@ class LdapPoolReconstructionTest(LdapTestCase):
         super().tearDown()
 
     def _wait_for_ldap_server_status(self, server_name, status_desc):
-        while True:
+        def has_status():
             result = self.vk.execute_command("INFO LDAP")
             status = parse_valkey_info_section(result.decode("utf-8"))
-            for server in status.values():
-                if server["host"] == server_name:
-                    if server["status"] == status_desc:
-                        return
-            time.sleep(2)
+            return any(
+                server["host"] == server_name and server["status"] == status_desc
+                for server in status.values()
+            )
+
+        wait_until(has_status, f"LDAP server '{server_name}' to be {status_desc}", timeout=120, interval=2)
 
     def _rate_rule(self, burst):
         return (

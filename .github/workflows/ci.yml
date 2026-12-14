@@ -26,6 +26,7 @@ jobs:
 
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         valkey_version: ["7.2", "8.0", "8.1", "9.0", "9.1"]
@@ -52,7 +53,7 @@ jobs:
 
           CODE_CHANGED=false
           for file in $CHANGED; do
-            if [[ "$file" =~ ^test/ || "$file" =~ ^src/ || "$file" =~ ^Cargo || "$file" =~ ^.github/workflows/ci.yml || "$file" =~ ^.github/workflows/cargo-format.yml || "$file" =~ ^scripts/start_valkey || "$file" =~ ^scripts/stop_valkey ]]; then
+            if [[ "$file" =~ ^test/ || "$file" =~ ^src/ || "$file" =~ ^Cargo || "$file" =~ ^.github/workflows/ci.yml || "$file" =~ ^.github/workflows/cargo-format.yml || "$file" =~ ^scripts/ ]]; then
               CODE_CHANGED=true
               break
             fi
