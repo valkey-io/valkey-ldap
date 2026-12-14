@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         valkey_version: ["7.2", "8.0", "8.1", "9.0", "9.1"]
     env:
