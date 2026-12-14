@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   metrics exporters, no longer cause an LDAP search and an authentication
   failure log entry on every `AUTH`. (Issue #67)
 
+### Fixed
+
+- Module memory allocations with an alignment above 8 bytes are now always
+  aligned as requested. The previous allocator relied on Valkey being built
+  with jemalloc; with other allocators (for example ASAN or `MALLOC=libc`
+  builds) tokio could receive a misaligned block, which made debug builds of
+  the module abort Valkey and is undefined behaviour in release builds.
+
 ## [1.1.0] - 2026-05-21
 
 ### Added
