@@ -1,8 +1,8 @@
 #!/bin/bash
 
-while [[ ! $PWD/ = */valkey-ldap/ ]]; do
-    cd ..
-done
+# Run from the repository root, whatever the current directory or the
+# name of the checkout folder.
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 VERSION=`grep "version = .*" Cargo.toml | sed 's/.* = "\(.*\)"/\1/g'`
 

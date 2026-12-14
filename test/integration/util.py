@@ -4,6 +4,32 @@ import docker
 import valkey
 
 
+# Upper bound for any wait on a server or container in these tests. A crashed
+# server must fail the test, not hang the run.
+WAIT_TIMEOUT = 60
+
+
+def wait_until(condition, what, timeout=WAIT_TIMEOUT, interval=0.5):
+    """Calls condition() until it returns a value other than None or False.
+
+    Returns that value, or raises TimeoutError naming `what` after `timeout`
+    seconds. Exceptions raised by condition() are retried until the deadline
+    and the last one is chained to the TimeoutError.
+    """
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while True:
+        try:
+            result = condition()
+            if result is not None and result is not False:
+                return result
+        except Exception as ex:
+            last_error = ex
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"timed out after {timeout}s waiting for {what}") from last_error
+        time.sleep(interval)
+
+
 class DockerServices:
 
     def __init__(self):
@@ -22,7 +48,7 @@ class DockerServices:
     def stop_service(self, name: str):
         ct = self._find_container(name)
         if ct is None:
-            return None
+            raise RuntimeError(f"Container '{name}' is not running")
         ct.kill()
         return ct
 
@@ -36,12 +62,12 @@ class DockerServices:
         result = ct.exec_run(["bash", "-c", cmd], user="root")
         return result.exit_code, result.output
 
-    def wait_for_port(self, name: str, port: int):
-        while True:
+    def wait_for_port(self, name: str, port: int, timeout: float = WAIT_TIMEOUT):
+        def port_open():
             code, _ = self.exec_in(name, f"bash -c 'echo > /dev/tcp/localhost/{port}' 2>/dev/null")
-            if code == 0:
-                return
-            time.sleep(0.5)
+            return code == 0
+
+        wait_until(port_open, f"port {port} in container '{name}'", timeout=timeout)
 
 
 DOCKER_SERVICES = DockerServices()
