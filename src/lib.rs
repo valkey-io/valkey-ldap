@@ -7,6 +7,8 @@ mod version;
 mod vkldap;
 
 use log::error;
+#[cfg(feature = "min-valkey-compatibility-version-9-0")]
+use valkey_module::raw::ModuleOptions;
 use valkey_module::{
     Context, Status, ValkeyString, configuration::ConfigurationFlags, valkey_module,
 };
@@ -23,6 +25,15 @@ fn initializer(ctx: &Context, _args: &[ValkeyString]) -> Status {
     let res = standard_log_implementation::setup_for_context(ctx);
     if let Err(err) = res {
         ctx.log_warning(format!("failed to setup log: {err}").as_str());
+    }
+
+    // Atomic slot migration was introduced in Valkey 9; older servers don't know this
+    // option, so we only set it when running on Valkey 9 or later.
+    #[cfg(feature = "min-valkey-compatibility-version-9-0")]
+    if let Ok(version) = ctx.get_server_version() {
+        if version.major >= 9 {
+            ctx.set_module_options(ModuleOptions::HANDLE_ATOMIC_SLOT_MIGRATION);
+        }
     }
 
     scheduler::start_job_scheduler();

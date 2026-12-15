@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   metrics exporters, no longer cause an LDAP search and an authentication
   failure log entry on every `AUTH`. (Issue #67)
 
+### Changed
+
+- Upgrade `valkey-module` crate to 0.1.15 and use its `HANDLE_ATOMIC_SLOT_MIGRATION`
+  module option (set only when running on Valkey 9 or later)
+
 ### Fixed
 
 - Module memory allocations with an alignment above 8 bytes are now always
@@ -22,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with jemalloc; with other allocators (for example ASAN or `MALLOC=libc`
   builds) tokio could receive a misaligned block, which made debug builds of
   the module abort Valkey and is undefined behaviour in release builds.
+
+## [1.1.1] - 2026-06-29
+
+### Changed
+
+- Fixed CHANGELOG entry for 1.1.0 release
+
+- Add module flag for atomic slot migration
 
 ## [1.1.0] - 2026-05-21
 
@@ -57,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version of an LDAP authentication module for Valkey 7.2.X or above
 
 
-[unreleased]: https://github.com/valkey-io/valkey-ldap/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/valkey-io/valkey-ldap/releases/tag/v1.1.0
-[1.0.0]: https://github.com/valkey-io/valkey-ldap/releases/tag/v1.0.0
+[unreleased]: https://github.com/valkey-io/valkey-ldap/compare/1.1.1...HEAD
+[1.1.1]: https://github.com/valkey-io/valkey-ldap/releases/tag/1.1.1
+[1.1.0]: https://github.com/valkey-io/valkey-ldap/releases/tag/1.1.0
+[1.0.0]: https://github.com/valkey-io/valkey-ldap/releases/tag/1.0.0
 [1.0.0_rc1]: https://github.com/valkey-io/valkey-ldap/releases/tag/v1.0.0-rc1
