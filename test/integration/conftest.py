@@ -1,3 +1,4 @@
+import collections
 import os
 
 import pytest
@@ -13,10 +14,11 @@ LOG_TAIL_BYTES = 64 * 1024
 # Upper bound for a single test, enforced by pytest-timeout.
 TEST_TIMEOUT = 300
 
-# Lines that start a crash report. When a server crashes, the end of the log
-# can be nothing but repeated "AddressSanitizer:DEADLYSIGNAL" lines, so the
-# first crash report is attached separately.
+# Lines that start a crash report. When Valkey crashes under ASAN it can end
+# up printing "AddressSanitizer:DEADLYSIGNAL" forever without any report, so
+# that line counts too: the lines just before it show what was going on.
 CRASH_MARKERS = (
+    b"DEADLYSIGNAL",
     b"panicked at",
     b"ERROR: AddressSanitizer",
     # "=== REDIS BUG REPORT START" on Valkey 7.2 (and on later versions with
@@ -24,7 +26,10 @@ CRASH_MARKERS = (
     b"BUG REPORT START",
     b"Guru Meditation",
 )
-CRASH_CONTEXT_LINES = 80
+CRASH_LINES_BEFORE = 80
+CRASH_LINES_AFTER = 60
+# The crash log can grow by gigabytes; never read more than this.
+CRASH_SCAN_BYTES = 64 * 1024 * 1024
 
 
 def _log_tail(path, max_bytes=LOG_TAIL_BYTES):
@@ -43,23 +48,46 @@ def _log_tail(path, max_bytes=LOG_TAIL_BYTES):
     return text
 
 
-def _first_crash(path, context_lines=CRASH_CONTEXT_LINES):
-    """Returns the first crash report in the log, or None. Reads line by line,
-    so memory use does not depend on the size of the log."""
+def _first_crash(path):
+    """Returns the lines around the first crash marker in the log, or None.
+
+    Reads at most CRASH_SCAN_BYTES, keeps only a window of lines in memory and
+    collapses repeated lines, so it stays fast however large the log is.
+    """
+    before = collections.deque(maxlen=CRASH_LINES_BEFORE)
     try:
         with open(path, "rb") as log_file:
+            scanned = 0
             for line in log_file:
+                scanned += len(line)
+                if scanned > CRASH_SCAN_BYTES:
+                    return None
                 if any(marker in line for marker in CRASH_MARKERS):
-                    lines = [line]
-                    for _ in range(context_lines):
+                    after = [line]
+                    for _ in range(CRASH_LINES_AFTER):
                         next_line = log_file.readline()
                         if not next_line:
                             break
-                        lines.append(next_line)
-                    return b"".join(lines).decode("utf-8", errors="replace")
+                        after.append(next_line)
+                    return _collapse_repeats(list(before) + after)
+                before.append(line)
     except OSError:
         return None
     return None
+
+
+def _collapse_repeats(lines):
+    out = []
+    previous, count = None, 0
+    for line in lines + [None]:
+        if line == previous:
+            count += 1
+            continue
+        if previous is not None:
+            text = previous.decode("utf-8", errors="replace").rstrip("\n")
+            out.append(f"{text}   [repeated {count} times]" if count > 1 else text)
+        previous, count = line, 1
+    return "\n".join(out)
 
 
 def pytest_collection_modifyitems(config, items):

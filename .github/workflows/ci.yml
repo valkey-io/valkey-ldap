@@ -103,12 +103,16 @@ jobs:
 
       - name: Show service state after a failure
         if: failure() && steps.filter.outputs.code_changed == 'true'
+        timeout-minutes: 5
         run: |
           docker ps -a --format 'table {{.Names}}\t{{.Status}}'
-          echo "--- first crash report of the valkey container, if any ---"
-          docker logs valkey 2>&1 | grep -m1 -A80 -E 'panicked at|ERROR: AddressSanitizer|BUG REPORT START' || echo "(none)"
-          echo "--- last 100 lines of the valkey container log, without repeats ---"
-          docker logs --tail 2000 valkey 2>&1 | uniq -c | tail -100
+          # The log can be gigabytes after a crash: only look at its first 64 MiB,
+          # and collapse repeated lines.
+          docker logs valkey 2>&1 | head -c 64M > /tmp/valkey-head.log || true
+          echo "--- valkey log around the first crash, if any ---"
+          grep -m1 -n -B80 -A60 -E 'DEADLYSIGNAL|panicked at|ERROR: AddressSanitizer|BUG REPORT START' /tmp/valkey-head.log | uniq -c || echo "(none)"
+          echo "--- last 100 distinct lines of the valkey log ---"
+          docker logs --tail 5000 valkey 2>&1 | uniq -c | tail -100
 
       - name: Stop Valkey and LDAP services
         if: always() && steps.filter.outputs.code_changed == 'true'
