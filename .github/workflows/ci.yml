@@ -93,6 +93,15 @@ jobs:
         if: steps.filter.outputs.code_changed == 'true'
         run: cargo test --features enable-system-alloc
 
+      # The test images build Valkey with GCC 12's AddressSanitizer, which cannot
+      # handle the 32 bits of mmap randomisation on GitHub's runners: Valkey then
+      # crashes at random on startup with endless "AddressSanitizer:DEADLYSIGNAL"
+      # lines. Containers share the runner's kernel, so lower it here.
+      # See https://github.com/actions/runner-images/issues/9491
+      - name: Reduce ASLR entropy for AddressSanitizer
+        if: steps.filter.outputs.code_changed == 'true'
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
       - name: Start Valkey and LDAP services
         if: steps.filter.outputs.code_changed == 'true'
         run: ./scripts/start_valkey_ldap.sh ${{ matrix.valkey_version }}
